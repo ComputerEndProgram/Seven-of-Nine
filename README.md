@@ -91,6 +91,8 @@ A Discord bot for Star Trek Fleet Command territory defense reminders with web-b
 
 4. **Configure territory presets** (optional)
    
+   You can manage territories through the web dashboard at `/territories`, or edit the JSON file directly:
+   
    Edit `territory_presets.json` to add or modify territory names:
    ```json
    {
@@ -104,6 +106,8 @@ A Discord bot for Star Trek Fleet Command territory defense reminders with web-b
      ]
    }
    ```
+   
+   **Note:** Changes made through the web dashboard will automatically update this file.
 
 ## Usage
 
@@ -124,14 +128,18 @@ Access the web dashboard at `http://localhost:8000` and login with Discord to ma
 
 1. **Login**: Click "Login with Discord" on the home page
 2. **Select Guild**: Choose a server where you have "Manage Server" permission
-3. **Configure Role**: Enter a role ID for mentions (optional, defaults to @everyone)
-4. **Create Schedule**:
+3. **Manage Territories** (optional):
+   - Click "Territories" in the navigation
+   - Add new territory names as needed
+   - Delete territories you don't need (won't affect existing schedules)
+4. **Configure Role**: Enter a role ID for mentions (optional, defaults to @everyone)
+5. **Create Schedule**:
    - Select a territory name from the preset list
    - Choose a channel where reminders will be sent
    - Select the day of the week
    - Enter the time in UTC (24-hour format)
    - Click "Create Schedule"
-5. **Manage Schedules**: View, enable/disable, or delete existing schedules
+6. **Manage Schedules**: View, enable/disable, or delete existing schedules
 
 ## Discord Commands
 

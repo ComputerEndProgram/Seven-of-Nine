@@ -143,6 +143,18 @@ def load_territory_presets() -> list[str]:
         return []
 
 
+def save_territory_presets(territories: list[str]) -> bool:
+    """Save territory presets to JSON file."""
+    try:
+        with open("territory_presets.json", "w") as f:
+            json.dump({"territories": sorted(territories)}, f, indent=2)
+        logger.info(f"Saved {len(territories)} territory presets")
+        return True
+    except Exception as e:
+        logger.error(f"Error saving territory presets: {e}")
+        return False
+
+
 # Routes
 
 @app.get("/", response_class=HTMLResponse)
@@ -419,6 +431,57 @@ async def toggle_schedule(
         await db.commit()
     
     return RedirectResponse(f"/guild/{guild_id}", status_code=303)
+
+
+@app.get("/territories", response_class=HTMLResponse)
+async def territories_page(request: Request, session_data: dict = Depends(require_auth)):
+    """Manage territory presets."""
+    territories = load_territory_presets()
+    
+    return templates.TemplateResponse("territories.html", {
+        "request": request,
+        "territories": territories,
+        "username": session_data["username"]
+    })
+
+
+@app.post("/territories/add")
+async def add_territory(
+    territory_name: str = Form(...),
+    session_data: dict = Depends(require_auth)
+):
+    """Add a new territory preset."""
+    territories = load_territory_presets()
+    
+    # Clean and validate the territory name
+    territory_name = territory_name.strip()
+    if not territory_name:
+        raise HTTPException(status_code=400, detail="Territory name cannot be empty")
+    
+    # Check if it already exists (case-insensitive)
+    if any(t.lower() == territory_name.lower() for t in territories):
+        raise HTTPException(status_code=400, detail="Territory already exists")
+    
+    territories.append(territory_name)
+    save_territory_presets(territories)
+    
+    return RedirectResponse("/territories", status_code=303)
+
+
+@app.post("/territories/{territory_name}/delete")
+async def delete_territory(
+    territory_name: str,
+    session_data: dict = Depends(require_auth)
+):
+    """Delete a territory preset."""
+    territories = load_territory_presets()
+    
+    # Remove the territory (case-sensitive)
+    if territory_name in territories:
+        territories.remove(territory_name)
+        save_territory_presets(territories)
+    
+    return RedirectResponse("/territories", status_code=303)
 
 
 @app.on_event("startup")
