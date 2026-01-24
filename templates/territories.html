@@ -45,11 +45,12 @@
             <tr>
                 <td><strong>{{ territory }}</strong></td>
                 <td>
-                    <form method="POST" action="/territories/{{ territory }}/delete" style="display: inline;">
+                    <form method="POST" action="/territories/{{ territory }}/delete" style="display: inline;" onsubmit="return confirmDelete(event)">
+                        <input type="hidden" name="territory_name" value="{{ territory }}">
                         <button type="submit" 
                                 class="btn-danger" 
                                 style="padding: 5px 10px; font-size: 14px;"
-                                onclick="return confirm('Are you sure you want to delete {{ territory }}? This will not affect existing schedules.')">
+                                data-territory="{{ territory }}">
                             Delete
                         </button>
                     </form>
@@ -66,4 +67,14 @@
     <p>No territory presets configured yet. Add one above.</p>
     {% endif %}
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function confirmDelete(event) {
+        const button = event.submitter || event.target.querySelector('button[type="submit"]');
+        const territoryName = button.getAttribute('data-territory');
+        return confirm('Are you sure you want to delete "' + territoryName + '"? This will not affect existing schedules.');
+    }
+</script>
 {% endblock %}

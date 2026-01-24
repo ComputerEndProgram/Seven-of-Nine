@@ -138,6 +138,12 @@ def load_territory_presets() -> list[str]:
         with open("territory_presets.json", "r") as f:
             data = json.load(f)
             return data.get("territories", [])
+    except FileNotFoundError:
+        logger.warning("Territory presets file not found, using empty list")
+        return []
+    except json.JSONDecodeError as e:
+        logger.error(f"Invalid JSON in territory presets file: {e}")
+        return []
     except Exception as e:
         logger.error(f"Error loading territory presets: {e}")
         return []
@@ -150,6 +156,12 @@ def save_territory_presets(territories: list[str]) -> bool:
             json.dump({"territories": sorted(territories)}, f, indent=2)
         logger.info(f"Saved {len(territories)} territory presets")
         return True
+    except PermissionError:
+        logger.error("Permission denied writing to territory presets file")
+        return False
+    except OSError as e:
+        logger.error(f"OS error writing territory presets file: {e}")
+        return False
     except Exception as e:
         logger.error(f"Error saving territory presets: {e}")
         return False
@@ -458,12 +470,14 @@ async def add_territory(
     if not territory_name:
         raise HTTPException(status_code=400, detail="Territory name cannot be empty")
     
-    # Check if it already exists (case-insensitive)
-    if any(t.lower() == territory_name.lower() for t in territories):
+    # Check if it already exists (case-insensitive) - optimized for performance
+    territory_lower = {t.lower() for t in territories}
+    if territory_name.lower() in territory_lower:
         raise HTTPException(status_code=400, detail="Territory already exists")
     
     territories.append(territory_name)
-    save_territory_presets(territories)
+    if not save_territory_presets(territories):
+        raise HTTPException(status_code=500, detail="Failed to save territory presets")
     
     return RedirectResponse("/territories", status_code=303)
 
