@@ -86,7 +86,7 @@ A Discord bot for Star Trek Fleet Command territory defense reminders with web-b
    **Important Configuration Notes:**
    - Get `TOKEN` from your bot's page in the Discord Developer Portal (Bot tab)
    - Get `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` from OAuth2 → General
-   - Generate `SESSION_SECRET` with: `python3 -c "import secrets; print(secrets.token_hex(32))"`
+   - Generate `SESSION_SECRET` with: `python3 -c "import secrets; print(secrets.token_hex(32))"` or run `python3 generate_secret.py`
    - Set `SYNC_SLASH_COMMANDS=on` on first run, then change to `off` for subsequent runs
 
 4. **Configure territory presets** (optional)
@@ -154,6 +154,33 @@ A Territory Defense is scheduled for [Timestamp].
 ```
 
 The timestamp is automatically converted to each user's local timezone in Discord.
+
+## Docker Deployment
+
+You can deploy Seven of Nine using Docker for easier management.
+
+1. **Clone and configure**
+   ```bash
+   git clone https://github.com/ComputerEndProgram/Seven-of-Nine.git
+   cd Seven-of-Nine
+   cp .env.example .env
+   # Edit .env with your configuration
+   ```
+
+2. **Build and run with Docker Compose**
+   ```bash
+   docker compose up -d
+   ```
+
+3. **View logs**
+   ```bash
+   docker compose logs -f
+   ```
+
+4. **Stop the container**
+   ```bash
+   docker compose down
+   ```
 
 ## Production Deployment
 
