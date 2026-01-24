@@ -14,7 +14,7 @@ A Discord bot for Star Trek Fleet Command territory defense reminders with web-b
 
 ## Prerequisites
 
-- **Python 3.13+**
+- **Python 3.12+**
 - **Discord Bot Application** - Create one at the [Discord Developer Portal](https://discord.com/developers/applications)
 
 ## Discord Application Setup
@@ -52,8 +52,8 @@ A Discord bot for Star Trek Fleet Command territory defense reminders with web-b
 
 2. **Install Python dependencies**
    ```bash
-   python3.13 -m pip install -U pip
-   python3.13 -m pip install -r requirements.txt
+   python3 -m pip install -U pip
+   python3 -m pip install -r requirements.txt
    ```
 
 3. **Configure the application**
@@ -86,7 +86,7 @@ A Discord bot for Star Trek Fleet Command territory defense reminders with web-b
    **Important Configuration Notes:**
    - Get `TOKEN` from your bot's page in the Discord Developer Portal (Bot tab)
    - Get `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` from OAuth2 → General
-   - Generate `SESSION_SECRET` with: `python3.13 -c "import secrets; print(secrets.token_hex(32))"`
+   - Generate `SESSION_SECRET` with: `python3 -c "import secrets; print(secrets.token_hex(32))"`
    - Set `SYNC_SLASH_COMMANDS=on` on first run, then change to `off` for subsequent runs
 
 4. **Configure territory presets** (optional)
@@ -110,7 +110,7 @@ A Discord bot for Star Trek Fleet Command territory defense reminders with web-b
 Start the application (this starts both the bot and web dashboard):
 
 ```bash
-python3.13 main.py
+python3 main.py
 ```
 
 The application will:
@@ -187,7 +187,7 @@ The timestamp is automatically converted to each user's local timezone in Discor
    User=yourusername
    WorkingDirectory=/path/to/Seven-of-Nine
    Environment="PATH=/usr/local/bin:/usr/bin:/bin"
-   ExecStart=/usr/bin/python3.13 main.py
+   ExecStart=/usr/bin/python3 main.py
    Restart=always
    RestartSec=10
    
@@ -224,7 +224,7 @@ The timestamp is automatically converted to each user's local timezone in Discor
 
 ## Technical Details
 
-- **Language**: Python 3.13
+- **Language**: Python 3.12+
 - **Bot Framework**: discord.py 2.5.2
 - **Web Framework**: FastAPI
 - **Database**: SQLite with SQLAlchemy (async)

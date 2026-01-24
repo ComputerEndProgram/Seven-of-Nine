@@ -9,9 +9,10 @@ from typing import Optional
 
 import httpx
 from fastapi import FastAPI, Request, HTTPException, Depends, Form
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
 from itsdangerous import URLSafeTimedSerializer, BadSignature
 from sqlalchemy import select, delete
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,6 +28,28 @@ from src.database import GuildConfig, Schedule, get_session_maker, get_engine, i
 from src.config import DATABASE_URL
 
 logger = logging.getLogger(__name__)
+
+# FastAPI app
+app = FastAPI(title="Seven of Nine - Territory Defense Scheduler")
+
+# Add middleware for security headers
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    """Add security headers to all responses."""
+    response = await call_next(request)
+    # Simple CSP that allows inline styles and scripts (for simplicity)
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; "
+        "style-src 'self' 'unsafe-inline'; "
+        "script-src 'self' 'unsafe-inline'; "
+        "img-src 'self' https://cdn.discordapp.com data:; "
+        "connect-src 'self' https://discord.com; "
+        "form-action 'self';"
+    )
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return response
 
 # FastAPI app
 app = FastAPI(title="Seven of Nine - Territory Defense Scheduler")
