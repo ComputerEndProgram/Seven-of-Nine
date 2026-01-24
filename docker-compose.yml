@@ -1,0 +1,16 @@
+version: '3.8'
+
+services:
+  sevenofnine:
+    build: .
+    container_name: seven-of-nine
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./seven_of_nine.db:/app/seven_of_nine.db
+      - ./territory_presets.json:/app/territory_presets.json
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=sqlite+aiosqlite:///./seven_of_nine.db

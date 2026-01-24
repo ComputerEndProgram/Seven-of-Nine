@@ -1,0 +1,139 @@
+"""
+Territory defense reminder scheduler.
+"""
+
+import asyncio
+import logging
+from datetime import datetime, timedelta, timezone
+from typing import Optional
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.database import Schedule, get_session_maker, get_engine
+from src.config import DATABASE_URL
+
+logger = logging.getLogger(__name__)
+
+
+def calculate_next_send_time(day_of_week: int, hour: int, minute: int, tz_name: str = "UTC") -> datetime:
+    """
+    Calculate the next send time for a weekly schedule.
+    
+    Args:
+        day_of_week: Day of week (0=Monday, 6=Sunday)
+        hour: Hour (0-23)
+        minute: Minute (0-59)
+        tz_name: Timezone name (currently only UTC is supported)
+        
+    Returns:
+        Next datetime to send the message
+    """
+    import pytz
+    
+    # Get current time in the specified timezone
+    tz = pytz.timezone(tz_name)
+    now = datetime.now(tz)
+    
+    # Create a datetime for today at the specified time
+    today_at_time = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    
+    # Calculate days until target day of week
+    current_day = now.weekday()
+    days_ahead = (day_of_week - current_day) % 7
+    
+    # If the target is today but the time has passed, schedule for next week
+    if days_ahead == 0 and now >= today_at_time:
+        days_ahead = 7
+    
+    # Calculate the next send time
+    next_time = today_at_time + timedelta(days=days_ahead)
+    
+    return next_time
+
+
+async def update_schedule_next_send(session: AsyncSession, schedule: Schedule):
+    """Update the next_send time for a schedule."""
+    schedule.next_send = calculate_next_send_time(
+        schedule.day_of_week,
+        schedule.hour,
+        schedule.minute,
+        schedule.timezone
+    )
+    await session.commit()
+
+
+async def check_and_send_reminders(bot):
+    """Check for schedules that need to be sent and send them."""
+    engine = get_engine(DATABASE_URL)
+    SessionLocal = get_session_maker(engine)
+    
+    async with SessionLocal() as session:
+        # Get all enabled schedules that are due
+        now = datetime.now(timezone.utc)
+        
+        result = await session.execute(
+            select(Schedule).where(
+                Schedule.enabled == True,
+                Schedule.next_send <= now
+            )
+        )
+        schedules = result.scalars().all()
+        
+        for schedule in schedules:
+            logger.info(f"Processing schedule {schedule.id} for territory {schedule.territory_name}")
+            
+            # Get the role ID from guild config
+            from src.database import GuildConfig
+            guild_config_result = await session.execute(
+                select(GuildConfig).where(GuildConfig.guild_id == schedule.guild_id)
+            )
+            guild_config = guild_config_result.scalar_one_or_none()
+            role_id = guild_config.role_id if guild_config else None
+            
+            # Calculate timestamp for the event (next_send time)
+            timestamp = int(schedule.next_send.timestamp())
+            
+            # Send the reminder
+            success = await bot.send_territory_reminder(
+                schedule.channel_id,
+                schedule.territory_name,
+                role_id,
+                timestamp
+            )
+            
+            if success:
+                # Update last_sent and calculate next send time
+                schedule.last_sent = now
+                schedule.next_send = calculate_next_send_time(
+                    schedule.day_of_week,
+                    schedule.hour,
+                    schedule.minute,
+                    schedule.timezone
+                )
+                await session.commit()
+                logger.info(f"Schedule {schedule.id} sent successfully. Next send: {schedule.next_send}")
+            else:
+                logger.error(f"Failed to send schedule {schedule.id}")
+    
+    await engine.dispose()
+
+
+async def scheduler_task(bot):
+    """Background task that checks for schedules to send."""
+    logger.info("Starting scheduler task")
+    
+    while True:
+        try:
+            await check_and_send_reminders(bot)
+        except Exception as e:
+            logger.error(f"Error in scheduler task: {e}", exc_info=True)
+        
+        # Check every minute
+        await asyncio.sleep(60)
+
+
+def start_scheduler(bot):
+    """Start the scheduler background task."""
+    asyncio.create_task(scheduler_task(bot))
+    logger.info("Scheduler started")

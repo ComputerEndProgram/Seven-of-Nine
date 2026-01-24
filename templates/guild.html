@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+
+{% block title %}{{ guild.name }} - Seven of Nine{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>{{ guild.name }}</h2>
+    <p>Logged in as: <strong>{{ username }}</strong></p>
+    <a href="/guilds" class="btn-secondary" style="display: inline-block; padding: 10px 20px; text-decoration: none; border-radius: 4px;">← Back to Guilds</a>
+</div>
+
+<!-- Configuration -->
+<div class="card">
+    <h2>Configuration</h2>
+    <form method="POST" action="/guild/{{ guild.id }}/config">
+        <label for="role_id">Role ID for Mentions (optional):</label>
+        <input type="text" 
+               id="role_id" 
+               name="role_id" 
+               value="{{ guild_config.role_id if guild_config and guild_config.role_id else '' }}"
+               placeholder="Enter role ID or leave empty for @everyone">
+        
+        <div class="alert alert-info">
+            <strong>How to get a Role ID:</strong><br>
+            1. Enable Developer Mode in Discord (User Settings → Advanced → Developer Mode)<br>
+            2. Right-click the role and select "Copy ID"<br>
+            3. Paste the ID here
+        </div>
+        
+        <button type="submit" class="btn">Save Configuration</button>
+    </form>
+</div>
+
+<!-- Create Schedule -->
+<div class="card">
+    <h2>Create Territory Defense Schedule</h2>
+    <form method="POST" action="/guild/{{ guild.id }}/schedule">
+        <label for="territory_name">Territory Name:</label>
+        <select id="territory_name" name="territory_name" required>
+            <option value="">Select a territory...</option>
+            {% for territory in territories %}
+            <option value="{{ territory }}">{{ territory }}</option>
+            {% endfor %}
+        </select>
+        
+        <label for="channel_id">Channel:</label>
+        <select id="channel_id" name="channel_id" required>
+            <option value="">Select a channel...</option>
+            {% for channel in channels %}
+            <option value="{{ channel.id }}">#{{ channel.name }}</option>
+            {% endfor %}
+        </select>
+        
+        <label for="day_of_week">Day of Week:</label>
+        <select id="day_of_week" name="day_of_week" required>
+            <option value="0">Monday</option>
+            <option value="1">Tuesday</option>
+            <option value="2">Wednesday</option>
+            <option value="3">Thursday</option>
+            <option value="4">Friday</option>
+            <option value="5">Saturday</option>
+            <option value="6">Sunday</option>
+        </select>
+        
+        <label for="hour">Time (UTC):</label>
+        <div style="display: flex; gap: 10px;">
+            <div style="flex: 1;">
+                <input type="number" 
+                       id="hour" 
+                       name="hour" 
+                       min="0" 
+                       max="23" 
+                       required
+                       placeholder="Hour (0-23)">
+            </div>
+            <div style="flex: 1;">
+                <input type="number" 
+                       id="minute" 
+                       name="minute" 
+                       min="0" 
+                       max="59" 
+                       required
+                       placeholder="Minute (0-59)">
+            </div>
+        </div>
+        
+        <input type="hidden" name="timezone" value="UTC">
+        
+        <div class="alert alert-info">
+            <strong>Note:</strong> Times are in UTC. Discord will automatically show the timestamp in each user's local timezone.
+            <br><br>
+            <strong>Current UTC time:</strong> <span id="current-utc"></span>
+        </div>
+        
+        <button type="submit" class="btn">Create Schedule</button>
+    </form>
+</div>
+
+<!-- Existing Schedules -->
+<div class="card">
+    <h2>Territory Defense Schedules</h2>
+    
+    {% if schedules %}
+    <table>
+        <thead>
+            <tr>
+                <th>Territory</th>
+                <th>Channel</th>
+                <th>Day</th>
+                <th>Time (UTC)</th>
+                <th>Next Send</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for schedule in schedules %}
+            <tr>
+                <td>{{ schedule.territory_name }}</td>
+                <td>
+                    {% for channel in channels %}
+                        {% if channel.id == schedule.channel_id %}
+                            #{{ channel.name }}
+                        {% endif %}
+                    {% endfor %}
+                </td>
+                <td>
+                    {% set days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] %}
+                    {{ days[schedule.day_of_week] }}
+                </td>
+                <td>{{ "%02d"|format(schedule.hour) }}:{{ "%02d"|format(schedule.minute) }}</td>
+                <td>
+                    {% if schedule.next_send %}
+                        {{ schedule.next_send.strftime('%Y-%m-%d %H:%M UTC') }}
+                    {% else %}
+                        Not scheduled
+                    {% endif %}
+                </td>
+                <td>
+                    <span class="schedule-badge {{ 'enabled' if schedule.enabled else 'disabled' }}">
+                        {{ 'ACTIVE' if schedule.enabled else 'DISABLED' }}
+                    </span>
+                </td>
+                <td>
+                    <form method="POST" action="/guild/{{ guild.id }}/schedule/{{ schedule.id }}/toggle" style="display: inline;">
+                        <button type="submit" class="btn-secondary" style="padding: 5px 10px; font-size: 14px;">
+                            {{ 'Disable' if schedule.enabled else 'Enable' }}
+                        </button>
+                    </form>
+                    <form method="POST" action="/guild/{{ guild.id }}/schedule/{{ schedule.id }}/delete" style="display: inline;">
+                        <button type="submit" class="btn-danger" style="padding: 5px 10px; font-size: 14px;">
+                            Delete
+                        </button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p>No schedules configured yet. Create one above.</p>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function updateCurrentTime() {
+        const now = new Date();
+        const utcString = now.toUTCString();
+        document.getElementById('current-utc').textContent = utcString;
+    }
+    
+    updateCurrentTime();
+    setInterval(updateCurrentTime, 1000);
+</script>
+{% endblock %}
