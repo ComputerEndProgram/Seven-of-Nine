@@ -51,9 +51,6 @@ async def add_security_headers(request: Request, call_next):
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     return response
 
-# FastAPI app
-app = FastAPI(title="Seven of Nine - Territory Defense Scheduler")
-
 # Templates
 templates = Jinja2Templates(directory="templates")
 
