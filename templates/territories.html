@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Territories - Seven of Nine{% endblock %}
+
+{% block content %}
+<div class="card">
+    <h2>Territory Presets Management</h2>
+    <p>Logged in as: <strong>{{ username }}</strong></p>
+    <a href="/guilds" class="btn-secondary" style="display: inline-block; padding: 10px 20px; text-decoration: none; border-radius: 4px;">← Back to Guilds</a>
+</div>
+
+<!-- Add New Territory -->
+<div class="card">
+    <h2>Add New Territory</h2>
+    <form method="POST" action="/territories/add">
+        <label for="territory_name">Territory Name:</label>
+        <input type="text" 
+               id="territory_name" 
+               name="territory_name" 
+               required
+               placeholder="Enter territory name (e.g., Khitomer)">
+        
+        <div class="alert alert-info">
+            <strong>Note:</strong> Territory names should be unique. They will be available in all guild dashboards.
+        </div>
+        
+        <button type="submit" class="btn">Add Territory</button>
+    </form>
+</div>
+
+<!-- Existing Territories -->
+<div class="card">
+    <h2>Current Territory Presets</h2>
+    
+    {% if territories %}
+    <table>
+        <thead>
+            <tr>
+                <th>Territory Name</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for territory in territories %}
+            <tr>
+                <td><strong>{{ territory }}</strong></td>
+                <td>
+                    <form method="POST" action="/territories/{{ territory }}/delete" style="display: inline;" onsubmit="return confirmDelete(event)">
+                        <input type="hidden" name="territory_name" value="{{ territory }}">
+                        <button type="submit" 
+                                class="btn-danger" 
+                                style="padding: 5px 10px; font-size: 14px;"
+                                data-territory="{{ territory }}">
+                            Delete
+                        </button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    
+    <div style="margin-top: 20px;">
+        <strong>Total Territories:</strong> {{ territories|length }}
+    </div>
+    {% else %}
+    <p>No territory presets configured yet. Add one above.</p>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function confirmDelete(event) {
+        const button = event.submitter || event.target.querySelector('button[type="submit"]');
+        const territoryName = button.getAttribute('data-territory');
+        return confirm('Are you sure you want to delete "' + territoryName + '"? This will not affect existing schedules.');
+    }
+</script>
+{% endblock %}
