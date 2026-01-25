@@ -173,11 +173,17 @@ def save_territory_presets(territories: list[str]) -> bool:
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request):
-    """Home page."""
+    """Home page - redirect to guilds if logged in."""
     session_data = get_session_data(request)
+    
+    # If logged in, redirect to guilds page
+    if session_data:
+        return RedirectResponse("/guilds", status_code=303)
+    
+    # Otherwise show landing page
     return templates.TemplateResponse("index.html", {
         "request": request,
-        "logged_in": session_data is not None,
+        "logged_in": False,
         "base_url": BASE_URL
     })
 
@@ -273,7 +279,8 @@ async def guilds_page(request: Request, session_data: dict = Depends(require_aut
     return templates.TemplateResponse("guilds.html", {
         "request": request,
         "guilds": filtered_guilds,
-        "username": session_data["username"]
+        "username": session_data["username"],
+        "logged_in": True
     })
 
 
@@ -347,7 +354,8 @@ async def guild_dashboard(
         "territories": territories,
         "message_templates": message_templates,
         "all_templates": all_templates,
-        "username": session_data["username"]
+        "username": session_data["username"],
+        "logged_in": True
     })
 
 
@@ -469,7 +477,8 @@ async def territories_page(request: Request, session_data: dict = Depends(requir
     return templates.TemplateResponse("territories.html", {
         "request": request,
         "territories": territories,
-        "username": session_data["username"]
+        "username": session_data["username"],
+        "logged_in": True
     })
 
 

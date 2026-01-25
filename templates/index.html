@@ -7,32 +7,8 @@
     <h2>Welcome to Seven of Nine</h2>
     <p>A territory defense reminder system for Star Trek Fleet Command alliances.</p>
     
-    <div style="margin: 30px 0;">
-        <p><strong>Capabilities:</strong></p>
-        <ul style="margin-left: 20px; margin-top: 10px;">
-            <li>Schedule weekly territory defense reminders</li>
-            <li>Automatic message publishing in announcement channels</li>
-            <li>Configurable role mentions</li>
-            <li>Timezone-aware scheduling</li>
-            <li>Simple, efficient web interface</li>
-        </ul>
+    <div style="margin: 30px 0; text-align: center;">
+        <a href="/login" class="btn" style="font-size: 1.2em; padding: 15px 30px;">Login with Discord</a>
     </div>
-    
-    {% if logged_in %}
-        <a href="/guilds" class="btn">Access Dashboard</a>
-    {% else %}
-        <a href="/login" class="btn">Login with Discord</a>
-    {% endif %}
-</div>
-
-<div class="card">
-    <h2>Instructions</h2>
-    <ol style="margin-left: 20px; margin-top: 10px;">
-        <li>Login with your Discord account</li>
-        <li>Select a server where you have Manage Server permission</li>
-        <li>Configure your role ID for mentions</li>
-        <li>Create territory defense schedules</li>
-        <li>The bot will send reminders automatically every 7 days</li>
-    </ol>
 </div>
 {% endblock %}
