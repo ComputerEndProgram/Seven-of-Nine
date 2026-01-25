@@ -1,7 +1,0 @@
-**🛸 Territory Defense Notification: {system_name}**
-
-<@&{role_id}>
-
-A Territory Defense is scheduled in **{system_name}**.
-
-— Transmission complete.

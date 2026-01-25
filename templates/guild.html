@@ -49,6 +49,14 @@
             </a>
         </div>
         
+        <label for="template_id">Message Template:</label>
+        <select id="template_id" name="template_id" required>
+            <option value="">Select a template...</option>
+            {% for template in message_templates %}
+            <option value="{{ template.id }}">{{ template.name }}</option>
+            {% endfor %}
+        </select>
+        
         <label for="channel_id">Channel:</label>
         <select id="channel_id" name="channel_id" required>
             <option value="">Select a channel...</option>
@@ -90,10 +98,17 @@
             </div>
         </div>
         
+        <label for="advance_notice_minutes">Send Announcement:</label>
+        <select id="advance_notice_minutes" name="advance_notice_minutes">
+            <option value="0">At defense time (no advance notice)</option>
+            <option value="5">5 minutes before defense</option>
+            <option value="10">10 minutes before defense</option>
+        </select>
+        
         <input type="hidden" name="timezone" value="UTC">
         
         <div class="alert alert-info">
-            <strong>Note:</strong> Times are in UTC. Discord will automatically show the timestamp in each user's local timezone.
+            <strong>Note:</strong> Territory times in Star Trek Fleet Command are shown in UTC. Please enter the time in UTC to match the in-game schedule. Discord will automatically show the timestamp in each user's local timezone.
             <br><br>
             <strong>Current UTC time:</strong> <span id="current-utc"></span>
         </div>
@@ -111,6 +126,7 @@
         <thead>
             <tr>
                 <th>Territory</th>
+                <th>Template</th>
                 <th>Channel</th>
                 <th>Day</th>
                 <th>Time (UTC)</th>
@@ -123,6 +139,13 @@
             {% for schedule in schedules %}
             <tr>
                 <td>{{ schedule.territory_name }}</td>
+                <td>
+                    {% if schedule.template_id and schedule.template_id in all_templates %}
+                        {{ all_templates[schedule.template_id].name }}
+                    {% else %}
+                        <em style="color: #888;">Default</em>
+                    {% endif %}
+                </td>
                 <td>
                     {% for channel in channels %}
                         {% if channel.id == schedule.channel_id %}

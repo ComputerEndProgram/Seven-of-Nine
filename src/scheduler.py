@@ -15,7 +15,7 @@ from src.config import DATABASE_URL
 logger = logging.getLogger(__name__)
 
 
-def calculate_next_send_time(day_of_week: int, hour: int, minute: int, tz_name: str = "UTC") -> datetime:
+def calculate_next_send_time(day_of_week: int, hour: int, minute: int, tz_name: str = "UTC", advance_notice_minutes: int = 0) -> datetime:
     """
     Calculate the next send time for a weekly schedule.
     
@@ -24,6 +24,7 @@ def calculate_next_send_time(day_of_week: int, hour: int, minute: int, tz_name: 
         hour: Hour (0-23)
         minute: Minute (0-59)
         tz_name: Timezone name (currently only UTC is supported)
+        advance_notice_minutes: Minutes before the event to send the message
         
     Returns:
         Next datetime to send the message
@@ -45,10 +46,13 @@ def calculate_next_send_time(day_of_week: int, hour: int, minute: int, tz_name: 
     if days_ahead == 0 and now >= today_at_time:
         days_ahead = 7
     
-    # Calculate the next send time
+    # Calculate the next event time
     next_time = today_at_time + timedelta(days=days_ahead)
     
-    return next_time
+    # Subtract advance notice to get actual send time
+    send_time = next_time - timedelta(minutes=advance_notice_minutes)
+    
+    return send_time
 
 
 async def update_schedule_next_send(session: AsyncSession, schedule: Schedule):
@@ -57,7 +61,8 @@ async def update_schedule_next_send(session: AsyncSession, schedule: Schedule):
         schedule.day_of_week,
         schedule.hour,
         schedule.minute,
-        schedule.timezone
+        schedule.timezone,
+        schedule.advance_notice_minutes
     )
     await session.commit()
 
@@ -83,22 +88,35 @@ async def check_and_send_reminders(bot):
             logger.info(f"Processing schedule {schedule.id} for territory {schedule.territory_name}")
             
             # Get the role ID from guild config
-            from src.database import GuildConfig
+            from src.database import GuildConfig, MessageTemplate
             guild_config_result = await session.execute(
                 select(GuildConfig).where(GuildConfig.guild_id == schedule.guild_id)
             )
             guild_config = guild_config_result.scalar_one_or_none()
             role_id = guild_config.role_id if guild_config else None
             
-            # Calculate timestamp for the event (next_send time)
-            timestamp = int(schedule.next_send.timestamp())
+            # Get the message template if specified
+            message_content = None
+            if schedule.template_id:
+                template_result = await session.execute(
+                    select(MessageTemplate).where(MessageTemplate.id == schedule.template_id)
+                )
+                template = template_result.scalar_one_or_none()
+                if template:
+                    message_content = template.content
+            
+            # Calculate the ACTUAL event time (not the send time)
+            # The timestamp should show when the defense actually happens
+            actual_event_time = schedule.next_send + timedelta(minutes=schedule.advance_notice_minutes)
+            timestamp = int(actual_event_time.timestamp())
             
             # Send the reminder
             success = await bot.send_territory_reminder(
                 schedule.channel_id,
                 schedule.territory_name,
                 role_id,
-                timestamp
+                timestamp,
+                message_content
             )
             
             if success:
@@ -108,7 +126,8 @@ async def check_and_send_reminders(bot):
                     schedule.day_of_week,
                     schedule.hour,
                     schedule.minute,
-                    schedule.timezone
+                    schedule.timezone,
+                    schedule.advance_notice_minutes
                 )
                 await session.commit()
                 logger.info(f"Schedule {schedule.id} sent successfully. Next send: {schedule.next_send}")

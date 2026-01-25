@@ -10,6 +10,7 @@ from typing import Optional
 import httpx
 from fastapi import FastAPI, Request, HTTPException, Depends, Form
 from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from itsdangerous import URLSafeTimedSerializer, BadSignature
 from sqlalchemy import select, delete
@@ -22,13 +23,16 @@ from src.config import (
     SESSION_SECRET,
     BASE_URL,
 )
-from src.database import GuildConfig, Schedule, get_session_maker, get_engine, init_db
+from src.database import GuildConfig, Schedule, MessageTemplate, get_session_maker, get_engine, init_db, ensure_default_templates
 from src.config import DATABASE_URL
 
 logger = logging.getLogger(__name__)
 
 # FastAPI app
 app = FastAPI(title="Seven of Nine - Territory Defense Scheduler")
+
+# Mount static files
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 # Add middleware for security headers
 @app.middleware("http")
@@ -312,6 +316,10 @@ async def guild_dashboard(
     )
     schedules = result.scalars().all()
     
+    # Get all templates for reference
+    result = await db.execute(select(MessageTemplate))
+    all_templates = {t.id: t for t in result.scalars().all()}
+    
     # Get bot's channels for this guild
     channels = []
     if hasattr(app.state, "bot") and app.state.bot:
@@ -326,6 +334,10 @@ async def guild_dashboard(
     # Load territory presets
     territories = load_territory_presets()
     
+    # Get message templates
+    result = await db.execute(select(MessageTemplate))
+    message_templates = result.scalars().all()
+    
     return templates.TemplateResponse("guild.html", {
         "request": request,
         "guild": guild_info,
@@ -333,6 +345,8 @@ async def guild_dashboard(
         "schedules": schedules,
         "channels": channels,
         "territories": territories,
+        "message_templates": message_templates,
+        "all_templates": all_templates,
         "username": session_data["username"]
     })
 
@@ -377,6 +391,8 @@ async def create_schedule(
     hour: int = Form(...),
     minute: int = Form(...),
     timezone: str = Form("UTC"),
+    template_id: Optional[int] = Form(None),
+    advance_notice_minutes: int = Form(0),
     session_data: dict = Depends(require_auth),
     db: AsyncSession = Depends(get_db)
 ):
@@ -392,7 +408,9 @@ async def create_schedule(
         hour=hour,
         minute=minute,
         timezone=timezone,
-        next_send=calculate_next_send_time(day_of_week, hour, minute, timezone)
+        template_id=template_id,
+        advance_notice_minutes=advance_notice_minutes,
+        next_send=calculate_next_send_time(day_of_week, hour, minute, timezone, advance_notice_minutes)
     )
     
     db.add(schedule)
@@ -501,3 +519,7 @@ async def startup_event():
     """Initialize database on startup."""
     await init_db(engine)
     logger.info("Database initialized")
+    
+    # Ensure default templates exist
+    async with SessionLocal() as session:
+        await ensure_default_templates(session)

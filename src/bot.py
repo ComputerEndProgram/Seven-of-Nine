@@ -82,7 +82,8 @@ class SevenOfNineBot(commands.Bot):
         channel_id: int, 
         territory_name: str, 
         role_id: Optional[int],
-        timestamp: int
+        timestamp: int,
+        message_content: Optional[str] = None
     ) -> bool:
         """
         Send a territory defense reminder.
@@ -92,6 +93,7 @@ class SevenOfNineBot(commands.Bot):
             territory_name: Name of the territory
             role_id: Role ID to mention (optional)
             timestamp: Unix timestamp for the event
+            message_content: Custom message template (optional)
             
         Returns:
             True if successful, False otherwise
@@ -101,15 +103,25 @@ class SevenOfNineBot(commands.Bot):
             if not channel:
                 logger.error(f"Channel {channel_id} not found")
                 return False
-                
+            
             # Build the message
             role_mention = f"<@&{role_id}>" if role_id else "@everyone"
-            message = (
-                f"**🛸 Territory Defense Notification: {territory_name}**\n\n"
-                f"{role_mention}\n\n"
-                f"A Territory Defense is scheduled for **<t:{timestamp}:F>** (<t:{timestamp}:R>).\n\n"
-                f"— Transmission complete."
-            )
+            
+            if message_content:
+                # Use custom template
+                message = message_content.format(
+                    system_name=territory_name,
+                    role_mention=role_mention,
+                    timestamp=timestamp
+                )
+            else:
+                # Use default template
+                message = (
+                    f"**🛸 Territory Defense Notification: {territory_name}**\n\n"
+                    f"{role_mention}\n\n"
+                    f"A Territory Defense is scheduled for **<t:{timestamp}:F>** (<t:{timestamp}:R>).\n\n"
+                    f"— Transmission complete."
+                )
             
             # Send the message
             sent_message = await channel.send(message)
