@@ -6,7 +6,6 @@ import logging
 from typing import Optional
 
 import discord
-from discord import app_commands
 from discord.ext import commands
 
 from src.config import TOKEN, SYNC_SLASH_COMMANDS, BASE_URL
