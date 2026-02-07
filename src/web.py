@@ -23,7 +23,7 @@ from src.config import (
     SESSION_SECRET,
     BASE_URL,
 )
-from src.database import GuildConfig, Schedule, MessageTemplate, get_session_maker, get_engine, init_db, ensure_default_templates
+from src.database import GuildConfig, Schedule, MessageTemplate, get_session_maker, get_engine, init_db, ensure_default_templates, utc_now
 from src.config import DATABASE_URL
 
 logger = logging.getLogger(__name__)
@@ -377,7 +377,7 @@ async def update_guild_config(
     
     if guild_config:
         guild_config.role_id = int(role_id) if role_id else None
-        guild_config.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
+        guild_config.updated_at = utc_now()
     else:
         guild_config = GuildConfig(
             guild_id=guild_id,
