@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.database import Schedule, get_session_maker, get_engine
+from src.database import Schedule, get_session_maker, get_engine, utc_now
 from src.config import DATABASE_URL
 
 logger = logging.getLogger(__name__)
@@ -19,23 +19,27 @@ def calculate_next_send_time(day_of_week: int, hour: int, minute: int, tz_name: 
     """
     Calculate the next send time for a weekly schedule.
     
+    All times are treated as UTC with no timezone conversions.
+    
     Args:
         day_of_week: Day of week (0=Monday, 6=Sunday)
-        hour: Hour (0-23)
-        minute: Minute (0-59)
-        tz_name: Timezone name (currently only UTC is supported)
+        hour: Hour (0-23) in UTC
+        minute: Minute (0-59) in UTC
+        tz_name: Timezone name (IGNORED - kept only for backward compatibility)
         advance_notice_minutes: Minutes before the event to send the message
         
     Returns:
-        Next datetime to send the message
+        Next datetime to send the message (naive UTC, for database storage)
+        
+    Note:
+        The tz_name parameter is ignored and has no effect. All calculations
+        are performed in UTC regardless of the value passed.
     """
-    import pytz
+    # Get current time in UTC - no conversions
+    # Use naive datetime to match database storage convention
+    now = utc_now()
     
-    # Get current time in the specified timezone
-    tz = pytz.timezone(tz_name)
-    now = datetime.now(tz)
-    
-    # Create a datetime for today at the specified time
+    # Create a datetime for today at the specified time in UTC
     today_at_time = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
     
     # Calculate days until target day of week
@@ -74,7 +78,8 @@ async def check_and_send_reminders(bot):
     
     async with SessionLocal() as session:
         # Get all enabled schedules that are due
-        now = datetime.now(timezone.utc)
+        # Use naive UTC to match database storage
+        now = utc_now()
         
         result = await session.execute(
             select(Schedule).where(
@@ -129,7 +134,8 @@ async def check_and_send_reminders(bot):
             # The timestamp should show when the defense actually happens
             # Use the OLD next_send value to calculate the correct timestamp
             actual_event_time = old_next_send + timedelta(minutes=schedule.advance_notice_minutes)
-            timestamp = int(actual_event_time.timestamp())
+            # Convert naive UTC datetime to timestamp (treat as UTC)
+            timestamp = int(actual_event_time.replace(tzinfo=timezone.utc).timestamp())
             
             # Send the reminder
             success = await bot.send_territory_reminder(
