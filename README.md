@@ -11,7 +11,7 @@ A Discord bot for Star Trek Fleet Command territory defense reminders with web-b
 - **Auto-Publishing**: Automatically publishes messages in announcement channels
 - **Role Mentions**: Configure role mentions for notifications
 - **Advance Notifications**: Send reminders 5-10 minutes before defense time
-- **Timezone Support**: Times are in UTC with automatic conversion in Discord
+- **Timezone Support**: All times are in UTC (no conversions) with automatic display conversion in Discord
 - **Simple Design**: Blunt, efficient interface inspired by the Borg
 
 ## Prerequisites
