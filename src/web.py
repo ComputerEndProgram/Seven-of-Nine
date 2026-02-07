@@ -4,7 +4,7 @@ Web dashboard for Seven of Nine territory defense scheduler.
 
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
 import httpx
@@ -377,7 +377,7 @@ async def update_guild_config(
     
     if guild_config:
         guild_config.role_id = int(role_id) if role_id else None
-        guild_config.updated_at = datetime.utcnow()
+        guild_config.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     else:
         guild_config = GuildConfig(
             guild_id=guild_id,

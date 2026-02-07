@@ -33,7 +33,7 @@ def calculate_next_send_time(day_of_week: int, hour: int, minute: int, tz_name: 
     """
     # Get current time in UTC - no conversions
     # Use naive datetime to match database storage convention
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
     
     # Create a datetime for today at the specified time in UTC
     today_at_time = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
@@ -75,7 +75,7 @@ async def check_and_send_reminders(bot):
     async with SessionLocal() as session:
         # Get all enabled schedules that are due
         # Use naive UTC to match database storage
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
         
         result = await session.execute(
             select(Schedule).where(
