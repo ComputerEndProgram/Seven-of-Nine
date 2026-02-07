@@ -23,8 +23,8 @@ def calculate_next_send_time(day_of_week: int, hour: int, minute: int, tz_name: 
     
     Args:
         day_of_week: Day of week (0=Monday, 6=Sunday)
-        hour: Hour (0-23) in UTC
-        minute: Minute (0-59) in UTC
+        hour: Hour (0-23) in UTC - this is the defense/event time
+        minute: Minute (0-59) in UTC - this is the defense/event time
         tz_name: Timezone name (IGNORED - kept only for backward compatibility)
         advance_notice_minutes: Minutes before the event to send the message
         
@@ -34,27 +34,33 @@ def calculate_next_send_time(day_of_week: int, hour: int, minute: int, tz_name: 
     Note:
         The tz_name parameter is ignored and has no effect. All calculations
         are performed in UTC regardless of the value passed.
+        
+        The hour/minute parameters represent the defense/event time.
+        The send time is calculated by subtracting advance_notice_minutes.
     """
     # Get current time in UTC - no conversions
     # Use naive datetime to match database storage convention
     now = utc_now()
     
-    # Create a datetime for today at the specified time in UTC
-    today_at_time = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    # Create a datetime for today at the specified defense time in UTC
+    today_defense_time = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    
+    # Calculate the send time for today (defense time - advance notice)
+    today_send_time = today_defense_time - timedelta(minutes=advance_notice_minutes)
     
     # Calculate days until target day of week
     current_day = now.weekday()
     days_ahead = (day_of_week - current_day) % 7
     
-    # If the target is today but the time has passed, schedule for next week
-    if days_ahead == 0 and now >= today_at_time:
+    # If the target is today but the SEND TIME has passed, schedule for next week
+    if days_ahead == 0 and now >= today_send_time:
         days_ahead = 7
     
-    # Calculate the next event time
-    next_time = today_at_time + timedelta(days=days_ahead)
+    # Calculate the next defense time
+    next_defense_time = today_defense_time + timedelta(days=days_ahead)
     
-    # Subtract advance notice to get actual send time
-    send_time = next_time - timedelta(minutes=advance_notice_minutes)
+    # Calculate actual send time (defense time - advance notice)
+    send_time = next_defense_time - timedelta(minutes=advance_notice_minutes)
     
     return send_time
 
