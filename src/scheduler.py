@@ -87,6 +87,24 @@ async def check_and_send_reminders(bot):
         for schedule in schedules:
             logger.info(f"Processing schedule {schedule.id} for territory {schedule.territory_name}")
             
+            # Store the old next_send value for timestamp calculation
+            old_next_send = schedule.next_send
+            
+            # Update schedule IMMEDIATELY to prevent race condition
+            # This ensures subsequent scheduler runs won't process this schedule again
+            schedule.last_sent = now
+            schedule.next_send = calculate_next_send_time(
+                schedule.day_of_week,
+                schedule.hour,
+                schedule.minute,
+                schedule.timezone,
+                schedule.advance_notice_minutes
+            )
+            
+            # COMMIT to database BEFORE sending message to prevent duplicate sends
+            await session.commit()
+            logger.info(f"Schedule {schedule.id} updated. Next send: {schedule.next_send}")
+            
             # Get the role ID from guild config
             from src.database import GuildConfig, MessageTemplate
             guild_config_result = await session.execute(
@@ -107,7 +125,8 @@ async def check_and_send_reminders(bot):
             
             # Calculate the ACTUAL event time (not the send time)
             # The timestamp should show when the defense actually happens
-            actual_event_time = schedule.next_send + timedelta(minutes=schedule.advance_notice_minutes)
+            # Use the OLD next_send value to calculate the correct timestamp
+            actual_event_time = old_next_send + timedelta(minutes=schedule.advance_notice_minutes)
             timestamp = int(actual_event_time.timestamp())
             
             # Send the reminder
@@ -120,17 +139,7 @@ async def check_and_send_reminders(bot):
             )
             
             if success:
-                # Update last_sent and calculate next send time
-                schedule.last_sent = now
-                schedule.next_send = calculate_next_send_time(
-                    schedule.day_of_week,
-                    schedule.hour,
-                    schedule.minute,
-                    schedule.timezone,
-                    schedule.advance_notice_minutes
-                )
-                await session.commit()
-                logger.info(f"Schedule {schedule.id} sent successfully. Next send: {schedule.next_send}")
+                logger.info(f"Schedule {schedule.id} sent successfully")
             else:
                 logger.error(f"Failed to send schedule {schedule.id}")
     
