@@ -14,7 +14,12 @@ logger = logging.getLogger(__name__)
 
 
 def utc_now() -> datetime:
-    """Get current UTC time as naive datetime for database storage."""
+    """
+    Get current UTC time as naive datetime for database storage.
+    
+    Returns naive datetime to maintain consistency with SQLAlchemy's DateTime
+    column behavior, which stores naive UTC datetimes by convention.
+    """
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 

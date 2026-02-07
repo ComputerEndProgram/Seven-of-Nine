@@ -25,11 +25,15 @@ def calculate_next_send_time(day_of_week: int, hour: int, minute: int, tz_name: 
         day_of_week: Day of week (0=Monday, 6=Sunday)
         hour: Hour (0-23) in UTC
         minute: Minute (0-59) in UTC
-        tz_name: Timezone name (ignored, kept for backward compatibility)
+        tz_name: Timezone name (IGNORED - kept only for backward compatibility)
         advance_notice_minutes: Minutes before the event to send the message
         
     Returns:
         Next datetime to send the message (naive UTC, for database storage)
+        
+    Note:
+        The tz_name parameter is ignored and has no effect. All calculations
+        are performed in UTC regardless of the value passed.
     """
     # Get current time in UTC - no conversions
     # Use naive datetime to match database storage convention
