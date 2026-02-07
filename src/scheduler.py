@@ -102,6 +102,8 @@ async def check_and_send_reminders(bot):
             )
             
             # COMMIT to database BEFORE sending message to prevent duplicate sends
+            # Note: The schedule is always updated even if message sending fails later.
+            # This is intentional to prevent infinite retry loops and duplicate sends.
             await session.commit()
             logger.info(f"Schedule {schedule.id} updated. Next send: {schedule.next_send}")
             
