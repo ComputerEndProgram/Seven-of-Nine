@@ -6,9 +6,17 @@ import logging
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import BigInteger, String, Integer, DateTime, Boolean, select
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    DateTime,
+    Integer,
+    String,
+    UniqueConstraint,
+    select,
+)
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
 
 logger = logging.getLogger(__name__)
 
@@ -16,7 +24,7 @@ logger = logging.getLogger(__name__)
 def utc_now() -> datetime:
     """
     Get current UTC time as naive datetime for database storage.
-    
+
     Returns naive datetime to maintain consistency with SQLAlchemy's DateTime
     column behavior, which stores naive UTC datetimes by convention.
     """
@@ -25,23 +33,36 @@ def utc_now() -> datetime:
 
 class Base(DeclarativeBase):
     """Base class for all models."""
+
     pass
 
 
-class GuildConfig(Base):
-    """Guild configuration for territory defense reminders."""
-    __tablename__ = "guild_config"
-    
-    guild_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    role_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+class AllianceBinding(Base):
+    """Per-guild alliance configuration (server + tag → channel/role/template)."""
+
+    __tablename__ = "alliance_bindings"
+    __table_args__ = (
+        UniqueConstraint("guild_id", "server", "tag", name="uq_alliance_guild_server_tag"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    server: Mapped[int] = mapped_column(Integer, nullable=False)
+    tag: Mapped[str] = mapped_column(String, nullable=False)
+    region: Mapped[str] = mapped_column(String, nullable=False, default="US")
+    channel_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    role_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    template_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    advance_notice_minutes: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, onupdate=utc_now)
 
 
 class MessageTemplate(Base):
     """Message template for territory defense reminders."""
+
     __tablename__ = "message_templates"
-    
+
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String, nullable=False)
     content: Mapped[str] = mapped_column(String, nullable=False)
@@ -50,18 +71,22 @@ class MessageTemplate(Base):
 
 class Schedule(Base):
     """Territory defense schedule."""
+
     __tablename__ = "schedules"
-    
+
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     guild_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    alliance_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, index=True)
+    territory_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True, index=True)
     channel_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    role_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
     territory_name: Mapped[str] = mapped_column(String, nullable=False)
     day_of_week: Mapped[int] = mapped_column(Integer, nullable=False)  # 0=Monday, 6=Sunday
     hour: Mapped[int] = mapped_column(Integer, nullable=False)  # 0-23
     minute: Mapped[int] = mapped_column(Integer, nullable=False)  # 0-59
     timezone: Mapped[str] = mapped_column(String, default="UTC")
-    template_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)  # References MessageTemplate
-    advance_notice_minutes: Mapped[int] = mapped_column(Integer, default=0)  # Minutes before event to send
+    template_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    advance_notice_minutes: Mapped[int] = mapped_column(Integer, default=0)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     last_sent: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     next_send: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
@@ -89,9 +114,8 @@ async def ensure_default_templates(session: AsyncSession):
     """Ensure default message templates exist."""
     result = await session.execute(select(MessageTemplate))
     existing_templates = result.scalars().all()
-    
+
     if not existing_templates:
-        # English template
         english_template = MessageTemplate(
             name="English Default",
             content=(
@@ -99,11 +123,10 @@ async def ensure_default_templates(session: AsyncSession):
                 "{role_mention}\n\n"
                 "A Territory Defense is scheduled for **<t:{timestamp}:F>** (<t:{timestamp}:R>).\n\n"
                 "— Transmission complete."
-            )
+            ),
         )
         session.add(english_template)
-        
-        # German template
+
         german_template = MessageTemplate(
             name="German Default",
             content=(
@@ -111,9 +134,21 @@ async def ensure_default_templates(session: AsyncSession):
                 "{role_mention}\n\n"
                 "Eine Gebietsverteidigung ist geplant für **<t:{timestamp}:F>** (<t:{timestamp}:R>).\n\n"
                 "— Übertragung beendet."
-            )
+            ),
         )
         session.add(german_template)
-        
+
         await session.commit()
         logger.info("Initialized default message templates")
+
+
+async def get_template_by_language(session: AsyncSession, language: str) -> Optional[MessageTemplate]:
+    """Resolve English/German language choice to a MessageTemplate."""
+    name = "German Default" if language.lower().startswith("german") else "English Default"
+    result = await session.execute(select(MessageTemplate).where(MessageTemplate.name == name))
+    template = result.scalar_one_or_none()
+    if template:
+        return template
+    # Fallback: any template
+    result = await session.execute(select(MessageTemplate).limit(1))
+    return result.scalar_one_or_none()
